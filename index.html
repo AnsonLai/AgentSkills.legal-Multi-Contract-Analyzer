@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Legal Skill Redline Studio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <div class="bg-layer" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">LS</div>
+      <div>
+        <h1>Legal Skill Redline Studio</h1>
+        <p>DOCX-only contract review with comments + redlines</p>
+      </div>
+    </div>
+    <div class="api-wrap">
+      <input id="apiKeyInput" type="password" placeholder="Gemini API key" />
+      <button id="saveApiKeyBtn" type="button">Save Key</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section id="leftPanel" class="left-panel">
+      <div id="statusBanner" class="status-banner" data-level="info">Loading app…</div>
+
+      <section class="card skill-selection-state" id="sectionSkillSelection" data-section="skill-selection" hidden>
+        <div class="skill-selection-body" role="status" aria-live="polite">
+          <div class="skill-spinner" aria-hidden="true"></div>
+          <h2>Selecting Skills</h2>
+          <p id="skillSelectionStatus" class="muted">Selecting relevant legal skills…</p>
+        </div>
+      </section>
+
+      <section class="card" id="sectionSkillsSource" data-section="skills-source" hidden>
+        <div class="card-head">
+          <h2>Skills Source</h2>
+          <span id="skillsStatus" class="muted">Loading skills.json…</span>
+        </div>
+        <button id="loadSkillsBtn" type="button" hidden>Load skills.json manually</button>
+        <input id="skillsFileInput" type="file" accept=".json,application/json" hidden />
+      </section>
+
+      <section class="card" id="sectionUpload" data-section="upload">
+        <div class="card-head">
+          <h2>Contract Batch Upload</h2>
+          <span class="muted">.docx only</span>
+        </div>
+        <div id="dropZone" class="drop-zone">
+          <input id="docxFileInput" type="file" accept=".docx" multiple hidden />
+          <p class="drop-title">Drag & drop DOCX files</p>
+          <p class="drop-sub">or click this area to choose multiple files</p>
+        </div>
+        <p id="fileMeta" class="file-meta">No documents queued</p>
+      </section>
+
+      <section class="card" id="sectionBatchTable" data-section="batch-table" hidden>
+        <div class="card-head">
+          <h2>Batch Queue</h2>
+          <span id="batchSummaryStats" class="muted">No documents queued</span>
+        </div>
+        <div id="batchTableHost" class="batch-table-host"></div>
+      </section>
+
+      <section class="card" id="sectionActions" data-section="actions" hidden>
+        <div class="actions">
+          <button id="analyzeBtn" type="button" disabled>Run Batch</button>
+          <button id="analyzeSelectedBtn" type="button" disabled>Analyze Selected</button>
+          <button id="downloadBtn" type="button" disabled>Download Selected</button>
+          <button id="downloadAllBtn" type="button" disabled>Download All</button>
+        </div>
+      </section>
+
+      <section class="card" id="sectionSelectedSkills" data-section="selected-skills" hidden>
+        <div class="card-head">
+          <h2>Selected Skills</h2>
+        </div>
+        <div id="selectedSkills" class="chip-list"></div>
+      </section>
+
+      <section class="card" id="sectionSummary" data-section="summary" hidden>
+        <div class="card-head">
+          <h2>Executive Summary</h2>
+        </div>
+        <p id="summaryText" class="summary-text">No summary yet.</p>
+      </section>
+
+      <section class="card" id="sectionFindings" data-section="findings" hidden>
+        <div class="card-head">
+          <h2>Findings</h2>
+        </div>
+        <div id="findingsList" class="finding-list"></div>
+      </section>
+
+      <section class="card" id="sectionOperationResults" data-section="operation-results" hidden>
+        <div class="card-head">
+          <h2>Operation Results</h2>
+        </div>
+        <div id="operationResults" class="operation-list"></div>
+      </section>
+
+      <section class="card" id="sectionEngineLog" data-section="engine-log" hidden>
+        <div class="card-head">
+          <h2>Engine Log</h2>
+        </div>
+        <pre id="logOutput" class="log-output"></pre>
+      </section>
+    </section>
+
+    <aside class="right-panel">
+      <div class="preview-head">
+        <h2>Live Preview</h2>
+        <p id="previewStatus" class="muted" data-level="info">Select a document row to preview its current version.</p>
+      </div>
+      <div id="previewHost" class="preview-host"></div>
+    </aside>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+
+</html>
