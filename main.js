@@ -29,7 +29,6 @@ import {
   renderBatchSummary,
   renderDocumentTable,
   renderFindings,
-  renderOperationResults,
   renderSelectedSkills,
   setAnalyzeEnabled,
   setAnalyzeSelectedEnabled,
@@ -41,7 +40,7 @@ import {
   updateLeftPanelVisibility
 } from './ui.js';
 
-const AUTHOR_NAME = 'Legal Skills Drafter AI';
+const AUTHOR_NAME = 'Gemini AI';
 const SHOW_ENGINE_LOG = false;
 const SHOW_OPERATION_RESULTS = false;
 
@@ -249,7 +248,6 @@ function applyFlowVisibility(refs) {
   refs.sectionSelectedSkills.hidden = !hasSelectedAnalysis;
   refs.sectionSummary.hidden = !hasSelectedAnalysis;
   refs.sectionFindings.hidden = !hasSelectedAnalysis;
-  refs.sectionOperationResults.hidden = !(selectedJob && selectedJob.operationCount > 0);
 }
 
 function refreshControls(refs) {
@@ -383,8 +381,7 @@ async function renderSelectedDocumentDetails(refs) {
   if (!selectedJob) {
     state.analysis = null;
     renderSelectedSkills(refs, []);
-    renderFindings(refs, { executive_summary: '', findings: [] });
-    renderOperationResults(refs, []);
+    renderFindings(refs, { executive_summary: '', findings: [] }, []);
     applyFlowVisibility(refs);
     return;
   }
@@ -409,8 +406,7 @@ async function renderSelectedDocumentDetails(refs) {
   renderFindings(refs, {
     executive_summary: viewModel.summary,
     findings: viewModel.findings
-  });
-  renderOperationResults(refs, viewModel.operationResults);
+  }, viewModel.operationResults);
   applyFlowVisibility(refs);
 }
 
@@ -813,8 +809,7 @@ async function init() {
   }
 
   renderSelectedSkills(refs, []);
-  renderFindings(refs, { executive_summary: '', findings: [] });
-  renderOperationResults(refs, []);
+  renderFindings(refs, { executive_summary: '', findings: [] }, []);
   renderQueue(refs);
   setPreviewStatus(refs, 'Select a document row to preview its current version.', 'info');
 }

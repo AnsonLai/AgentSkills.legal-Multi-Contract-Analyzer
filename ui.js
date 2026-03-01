@@ -30,53 +30,251 @@ function createButton(label, action, docId, disabled = false) {
   return button;
 }
 
-function createFindingCard(finding) {
-  const card = document.createElement('article');
-  card.className = `finding-card ${finding.category || 'medium'}`;
+function parseParagraphReference(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  const match = text.match(/^P?(\d+)$/i);
+  return match ? Number(match[1]) : null;
+}
 
-  const header = document.createElement('header');
-  header.className = 'finding-header';
+function extractParagraphReferences(text) {
+  const matches = String(text ?? '').match(/P(\d+)/gi) || [];
+  return matches
+    .map(match => parseParagraphReference(match))
+    .filter(ref => Number.isInteger(ref));
+}
+
+function normalizeMatchText(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function tokenizeMatchText(text) {
+  const tokens = normalizeMatchText(text).split(' ').filter(token => token.length >= 4);
+  return [...new Set(tokens)];
+}
+
+function getFindingSearchText(finding) {
+  return [
+    finding?.title,
+    finding?.section,
+    finding?.issue,
+    finding?.suggestion,
+    finding?.reasoning
+  ]
+    .map(value => String(value || '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+function getOperationSearchText(operation) {
+  return [
+    operation?.target,
+    operation?.textToComment,
+    operation?.textToHighlight,
+    operation?.modified,
+    operation?.commentContent,
+    operation?.error
+  ]
+    .map(value => String(value || '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+function getOperationReferences(operation) {
+  return [
+    parseParagraphReference(operation?.targetRef),
+    parseParagraphReference(operation?.targetEndRef),
+    ...extractParagraphReferences(operation?.target)
+  ].filter(ref => Number.isInteger(ref));
+}
+
+function getOperationMatchScore(finding, operation) {
+  const findingRefs = extractParagraphReferences(finding?.section);
+  const operationRefs = getOperationReferences(operation);
+
+  if (findingRefs.length > 0 && operationRefs.some(ref => findingRefs.includes(ref))) {
+    return 100;
+  }
+
+  const findingText = getFindingSearchText(finding);
+  const operationText = getOperationSearchText(operation);
+  if (!findingText || !operationText) return 0;
+
+  const normalizedFinding = normalizeMatchText(findingText);
+  const normalizedOperation = normalizeMatchText(operationText);
+  if (!normalizedFinding || !normalizedOperation) return 0;
+
+  if (normalizedFinding.includes(normalizedOperation) || normalizedOperation.includes(normalizedFinding)) {
+    return 10;
+  }
+
+  const findingTokens = tokenizeMatchText(findingText);
+  const operationTokens = tokenizeMatchText(operationText);
+  if (findingTokens.length === 0 || operationTokens.length === 0) return 0;
+
+  let overlap = 0;
+  for (const token of operationTokens) {
+    if (findingTokens.includes(token)) overlap += 1;
+  }
+
+  return overlap >= 3 ? overlap : 0;
+}
+
+function createOperationRow(row, compact = false) {
+  const line = document.createElement('div');
+  line.className = `operation-row ${row.success ? 'ok' : 'error'}${compact ? ' compact' : ''}`;
+
+  const type = document.createElement('span');
+  type.className = 'op-type';
+  type.textContent = String(row.type || 'operation');
+  line.appendChild(type);
+
+  const target = document.createElement('span');
+  target.className = 'op-target';
+  target.textContent = row.target ? row.target.slice(0, compact ? 72 : 90) : '(no target)';
+  line.appendChild(target);
+
+  const status = document.createElement('span');
+  status.className = 'op-status';
+  status.textContent = row.success ? 'applied' : `failed${row.error ? `: ${row.error}` : ''}`;
+  line.appendChild(status);
+
+  return line;
+}
+
+function createDetailParagraph(text, className = '') {
+  const line = document.createElement('p');
+  if (className) line.className = className;
+  line.textContent = text;
+  return line;
+}
+
+function createFindingDetail(label, contentNodes, emptyText, open = false) {
+  const detail = document.createElement('details');
+  detail.className = 'finding-detail';
+  detail.open = open;
+
+  const summary = document.createElement('summary');
+  summary.className = 'finding-detail-summary';
+  summary.textContent = label;
+  detail.appendChild(summary);
+
+  const body = document.createElement('div');
+  body.className = 'finding-detail-body';
+
+  const nodes = Array.isArray(contentNodes)
+    ? contentNodes.filter(Boolean)
+    : (contentNodes ? [contentNodes] : []);
+
+  if (nodes.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = emptyText;
+    body.appendChild(empty);
+  } else {
+    body.append(...nodes);
+  }
+
+  detail.appendChild(body);
+  return detail;
+}
+
+function createFindingAccordion(group, index) {
+  const finding = group?.finding || {};
+  const operations = Array.isArray(group?.operations) ? group.operations : [];
+  const detail = document.createElement('details');
+  detail.className = `finding-accordion ${finding.category || 'medium'}`;
+  detail.dataset.findingIndex = String(index);
+
+  const summary = document.createElement('summary');
+  summary.className = 'finding-summary';
+
+  const summaryMain = document.createElement('div');
+  summaryMain.className = 'finding-summary-main';
 
   const title = document.createElement('h4');
   title.textContent = finding.title || 'Untitled finding';
-  header.appendChild(title);
+  summaryMain.appendChild(title);
 
-  const category = document.createElement('span');
-  category.className = 'finding-category';
-  category.textContent = finding.category || 'medium';
-  header.appendChild(category);
+  const meta = document.createElement('p');
+  meta.className = 'finding-summary-meta';
+  meta.textContent = [
+    String(finding.category || 'medium').toUpperCase(),
+    finding.section ? String(finding.section) : '',
+    `${operations.length} action${operations.length === 1 ? '' : 's'}`
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  summaryMain.appendChild(meta);
 
-  card.appendChild(header);
+  summary.appendChild(summaryMain);
+  detail.appendChild(summary);
 
+  const body = document.createElement('div');
+  body.className = 'finding-accordion-body';
+
+  const textNodes = [];
   if (finding.section) {
-    const section = document.createElement('p');
-    section.className = 'finding-section';
-    section.textContent = `Section: ${finding.section}`;
-    card.appendChild(section);
+    textNodes.push(createDetailParagraph(`Section: ${finding.section}`, 'finding-line'));
   }
-
   if (finding.issue) {
-    const issue = document.createElement('p');
-    issue.className = 'finding-issue';
-    issue.textContent = finding.issue;
-    card.appendChild(issue);
+    textNodes.push(createDetailParagraph(finding.issue, 'finding-line'));
   }
 
-  if (finding.suggestion) {
-    const suggestion = document.createElement('p');
-    suggestion.className = 'finding-suggestion';
-    suggestion.textContent = `Suggested: ${finding.suggestion}`;
-    card.appendChild(suggestion);
+  body.appendChild(createFindingDetail('Text', textNodes, 'No finding text provided.', true));
+
+  const suggestionNodes = finding.suggestion
+    ? [createDetailParagraph(finding.suggestion, 'finding-line')]
+    : [];
+  body.appendChild(createFindingDetail('Suggestion', suggestionNodes, 'No suggestion provided.'));
+
+  const reasoningNodes = finding.reasoning
+    ? [createDetailParagraph(finding.reasoning, 'finding-line')]
+    : [];
+  body.appendChild(createFindingDetail('Why', reasoningNodes, 'No reasoning provided.'));
+
+  const actionNodes = operations.map(operation => createOperationRow(operation, true));
+  body.appendChild(createFindingDetail('Actions Applied', actionNodes, 'No linked actions applied.'));
+
+  detail.appendChild(body);
+  return detail;
+}
+
+export function pairOperationResultsToFindings(findings, operationResults) {
+  const safeFindings = Array.isArray(findings) ? findings : [];
+  const safeRows = Array.isArray(operationResults) ? operationResults : [];
+  const groups = safeFindings.map(finding => ({
+    finding,
+    operations: []
+  }));
+  const unmatched = [];
+
+  for (const row of safeRows) {
+    let bestIndex = -1;
+    let bestScore = 0;
+
+    for (let i = 0; i < groups.length; i += 1) {
+      const score = getOperationMatchScore(groups[i].finding, row);
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
+    }
+
+    if (bestIndex >= 0) {
+      groups[bestIndex].operations.push(row);
+    } else {
+      unmatched.push(row);
+    }
   }
 
-  if (finding.reasoning) {
-    const reasoning = document.createElement('p');
-    reasoning.className = 'finding-reasoning';
-    reasoning.textContent = `Why: ${finding.reasoning}`;
-    card.appendChild(reasoning);
-  }
-
-  return card;
+  return {
+    groups,
+    unmatched
+  };
 }
 
 export function getUiRefs() {
@@ -100,7 +298,6 @@ export function getUiRefs() {
     selectedSkills: getById('selectedSkills'),
     summaryText: getById('summaryText'),
     findingsList: getById('findingsList'),
-    operationResults: getById('operationResults'),
     logOutput: getById('logOutput'),
     skillSelectionStatus: getById('skillSelectionStatus'),
     sectionSkillSelection: getById('sectionSkillSelection'),
@@ -111,7 +308,6 @@ export function getUiRefs() {
     sectionSelectedSkills: getById('sectionSelectedSkills'),
     sectionSummary: getById('sectionSummary'),
     sectionFindings: getById('sectionFindings'),
-    sectionOperationResults: getById('sectionOperationResults'),
     sectionEngineLog: getById('sectionEngineLog'),
     previewStatus: getById('previewStatus'),
     previewHost: getById('previewHost')
@@ -158,57 +354,53 @@ export function renderSelectedSkills(refs, skills) {
   }
 }
 
-export function renderFindings(refs, analysis) {
+export function renderFindings(refs, analysis, operationResults = []) {
   refs.summaryText.textContent = analysis?.executive_summary || 'No summary available.';
   refs.findingsList.replaceChildren();
 
   const findings = Array.isArray(analysis?.findings) ? analysis.findings : [];
-  if (findings.length === 0) {
+  const grouped = pairOperationResultsToFindings(findings, operationResults);
+
+  const review = document.createElement('details');
+  review.className = 'review-accordion';
+  review.open = true;
+
+  const summary = document.createElement('summary');
+  summary.className = 'review-summary';
+
+  const title = document.createElement('span');
+  title.className = 'review-summary-title';
+  title.textContent = `${findings.length} finding${findings.length === 1 ? '' : 's'}`;
+  summary.appendChild(title);
+
+  const meta = document.createElement('span');
+  meta.className = 'review-summary-meta';
+  meta.textContent = `${operationResults.length} action${operationResults.length === 1 ? '' : 's'}`;
+  summary.appendChild(meta);
+
+  review.appendChild(summary);
+
+  const body = document.createElement('div');
+  body.className = 'review-accordion-body';
+
+  if (grouped.groups.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'muted';
     empty.textContent = 'No findings were returned.';
-    refs.findingsList.appendChild(empty);
-    return;
+    body.appendChild(empty);
+  } else {
+    grouped.groups.forEach((group, index) => {
+      body.appendChild(createFindingAccordion(group, index));
+    });
   }
 
-  for (const finding of findings) {
-    refs.findingsList.appendChild(createFindingCard(finding));
-  }
-}
-
-export function renderOperationResults(refs, operationResults) {
-  refs.operationResults.replaceChildren();
-  const rows = Array.isArray(operationResults) ? operationResults : [];
-
-  if (rows.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = 'No operations applied yet.';
-    refs.operationResults.appendChild(empty);
-    return;
+  if (grouped.unmatched.length > 0) {
+    const extraActions = grouped.unmatched.map(operation => createOperationRow(operation, true));
+    body.appendChild(createFindingDetail('Other Actions', extraActions, 'No other actions.', false));
   }
 
-  for (const row of rows) {
-    const line = document.createElement('div');
-    line.className = `operation-row ${row.success ? 'ok' : 'error'}`;
-
-    const type = document.createElement('span');
-    type.className = 'op-type';
-    type.textContent = String(row.type || 'operation');
-    line.appendChild(type);
-
-    const target = document.createElement('span');
-    target.className = 'op-target';
-    target.textContent = row.target ? row.target.slice(0, 90) : '(no target)';
-    line.appendChild(target);
-
-    const status = document.createElement('span');
-    status.className = 'op-status';
-    status.textContent = row.success ? 'applied' : `failed${row.error ? `: ${row.error}` : ''}`;
-    line.appendChild(status);
-
-    refs.operationResults.appendChild(line);
-  }
+  review.appendChild(body);
+  refs.findingsList.appendChild(review);
 }
 
 export function renderBatchSummary(refs, documents) {
@@ -368,6 +560,5 @@ export function updateLeftPanelVisibility(refs, visibility) {
   refs.sectionSelectedSkills.hidden = !visibility.selectedSkills;
   refs.sectionSummary.hidden = !visibility.summary;
   refs.sectionFindings.hidden = !visibility.findings;
-  refs.sectionOperationResults.hidden = !visibility.operationResults;
   refs.sectionEngineLog.hidden = !visibility.engineLog;
 }
