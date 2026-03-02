@@ -282,6 +282,14 @@ export function getUiRefs() {
     leftPanel: getById('leftPanel'),
     apiKeyInput: getById('apiKeyInput'),
     saveApiKeyBtn: getById('saveApiKeyBtn'),
+    sectionPromptSettings: getById('sectionPromptSettings'),
+    promptSettingsCard: getById('promptSettingsCard'),
+    promptSettingsMeta: getById('promptSettingsMeta'),
+    modelSelect: getById('modelSelect'),
+    companyContextInput: getById('companyContextInput'),
+    extraGuidanceInput: getById('extraGuidanceInput'),
+    savePromptSettingsBtn: getById('savePromptSettingsBtn'),
+    clearPromptSettingsBtn: getById('clearPromptSettingsBtn'),
     skillsStatus: getById('skillsStatus'),
     loadSkillsBtn: getById('loadSkillsBtn'),
     skillsFileInput: getById('skillsFileInput'),
@@ -326,6 +334,19 @@ export function setSkillSelectionStatus(refs, message) {
 export function setPreviewStatus(refs, message, level = 'info') {
   refs.previewStatus.textContent = message;
   refs.previewStatus.dataset.level = level;
+}
+
+export function setPromptSettingsSummary(refs, settings, modelOptions = []) {
+  const companyContext = String(settings?.companyContext || '').trim();
+  const extraGuidance = String(settings?.extraGuidance || '').trim();
+  const promptCount = [companyContext, extraGuidance].filter(Boolean).length;
+  const selectedModel = modelOptions.find(option => option.value === settings?.model)?.label
+    || String(settings?.model || 'Unknown model');
+  const promptText = promptCount === 0
+    ? 'no prompt guidance'
+    : `${promptCount} prompt field${promptCount === 1 ? '' : 's'} set`;
+
+  refs.promptSettingsMeta.textContent = `Model: ${selectedModel} • ${promptText}`;
 }
 
 export function appendLog(refs, message) {
@@ -536,6 +557,7 @@ export function computeVisibilityState({
 
   return {
     statusBanner: !isSelectingSkills,
+    promptSettings: !isSelectingSkills,
     skillSelection: isSelectingSkills,
     skillsSource: Boolean(showSkillsSource),
     upload: !isSelectingSkills && (isNeedsUpload || isReadyToAnalyze || isError),
@@ -552,6 +574,7 @@ export function computeVisibilityState({
 export function updateLeftPanelVisibility(refs, visibility) {
   refs.leftPanel.classList.toggle('is-skill-selection', Boolean(visibility.skillSelection));
   refs.statusBanner.hidden = !visibility.statusBanner;
+  refs.sectionPromptSettings.hidden = !visibility.promptSettings;
   refs.sectionSkillSelection.hidden = !visibility.skillSelection;
   refs.sectionSkillsSource.hidden = !visibility.skillsSource;
   refs.sectionUpload.hidden = !visibility.upload;

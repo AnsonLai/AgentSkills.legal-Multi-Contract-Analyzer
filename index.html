@@ -30,6 +30,44 @@
     <section id="leftPanel" class="left-panel">
       <div id="statusBanner" class="status-banner" data-level="info">Loading app…</div>
 
+      <section class="card prompt-settings-card" id="sectionPromptSettings">
+        <details id="promptSettingsCard">
+          <summary class="prompt-settings-summary">
+            <span>Prompt Settings</span>
+            <span id="promptSettingsMeta" class="muted">Model: Gemini 2.5 Flash • no prompt guidance</span>
+          </summary>
+          <div class="prompt-settings-body">
+            <label class="settings-field" for="modelSelect">
+              <span>Model</span>
+              <select id="modelSelect"></select>
+            </label>
+
+            <label class="settings-field" for="companyContextInput">
+              <span>Company Context</span>
+              <textarea
+                id="companyContextInput"
+                rows="3"
+                placeholder="Example: AnsonCorp is a small web development company."
+              ></textarea>
+            </label>
+
+            <label class="settings-field" for="extraGuidanceInput">
+              <span>Extra Guidance</span>
+              <textarea
+                id="extraGuidanceInput"
+                rows="4"
+                placeholder="Example: Make fillable fields obvious and highlight them in green."
+              ></textarea>
+            </label>
+
+            <div class="prompt-settings-actions">
+              <button id="savePromptSettingsBtn" type="button">Save Prompts</button>
+              <button id="clearPromptSettingsBtn" type="button" class="secondary-btn">Clear</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
       <section class="card skill-selection-state" id="sectionSkillSelection" data-section="skill-selection" hidden>
         <div class="skill-selection-body" role="status" aria-live="polite">
           <div class="skill-spinner" aria-hidden="true"></div>
@@ -117,7 +155,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://unpkg.com/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./main.js?v=2026-03-01-2"></script>
 </body>
 
 </html>

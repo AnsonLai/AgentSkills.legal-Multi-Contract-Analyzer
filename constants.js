@@ -13,8 +13,18 @@ export const DOCUMENT_STATUS_LABELS = {
 };
 
 export const STORAGE_KEYS = {
-  GEMINI_API_KEY: 'legalSkillRedline.geminiApiKey'
+  GEMINI_API_KEY: 'legalSkillRedline.geminiApiKey',
+  PROMPT_SETTINGS: 'legalSkillRedline.promptSettings',
+  PROMPT_SETTINGS_COLLAPSED: 'legalSkillRedline.promptSettingsCollapsed'
 };
+
+export const GEMINI_MODEL_OPTIONS = [
+  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+  { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview' }
+];
+
+export const DEFAULT_GEMINI_MODEL = GEMINI_MODEL_OPTIONS[0].value;
 
 export const GEMINI_MODELS = {
   SKILL_SELECTION: 'gemini-2.5-flash',

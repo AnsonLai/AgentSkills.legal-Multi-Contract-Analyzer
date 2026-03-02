@@ -90,7 +90,9 @@ body {
 
 input[type='password'],
 button,
-input[type='file'] {
+input[type='file'],
+select,
+textarea {
   font: inherit;
 }
 
@@ -120,6 +122,20 @@ input[type='file'] {
 
 #saveApiKeyBtn:hover {
   background: var(--brand-strong);
+}
+
+.secondary-btn {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--accent);
+  padding: 9px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-btn:hover {
+  background: #f8f9fa;
 }
 
 .layout {
@@ -190,6 +206,97 @@ input[type='file'] {
 
 .card[hidden] {
   display: none;
+}
+
+.prompt-settings-card {
+  padding: 0;
+}
+
+.prompt-settings-card details {
+  width: 100%;
+}
+
+.prompt-settings-card summary {
+  list-style: none;
+}
+
+.prompt-settings-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.prompt-settings-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.prompt-settings-summary::after {
+  content: '+';
+  color: var(--muted);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.prompt-settings-card details[open] > .prompt-settings-summary::after {
+  content: '-';
+}
+
+.prompt-settings-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.settings-field span {
+  color: var(--accent);
+}
+
+.settings-field select,
+.settings-field textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  padding: 10px 11px;
+}
+
+.settings-field textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.4;
+}
+
+.prompt-settings-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#savePromptSettingsBtn {
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #1e1e24;
+  padding: 10px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#savePromptSettingsBtn:hover {
+  background: var(--brand-strong);
 }
 
 .skill-selection-state {

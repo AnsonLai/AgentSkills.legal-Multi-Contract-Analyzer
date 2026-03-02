@@ -1,14 +1,17 @@
 import {
   APP_VERSION,
+  DEFAULT_GEMINI_MODEL,
   DOCUMENT_STATUS_LABELS,
+  GEMINI_MODEL_OPTIONS,
   OPERATION_BATCH_SIZE,
   REDLINE_CAP,
   STORAGE_KEYS
-} from './constants.js';
+} from './constants.js?v=2026-03-01-2';
 import {
   analyzeDocumentWithSkills,
+  normalizeGeminiModel,
   selectSkillsForDocument
-} from './skills-ai.js';
+} from './skills-ai.js?v=2026-03-01-2';
 import {
   applyOperationsInBatches,
   createArchiveBlob,
@@ -18,10 +21,10 @@ import {
   loadDocxZipFromBlob,
   normalizeAndFilterOperations,
   renderPreviewFromZip
-} from './docx-engine.js';
+} from './docx-engine.js?v=2026-03-01-2';
 import {
   createDocumentStore
-} from './document-store.js';
+} from './document-store.js?v=2026-03-01-2';
 import {
   appendLog,
   computeVisibilityState,
@@ -35,10 +38,11 @@ import {
   setDownloadAllEnabled,
   setDownloadEnabled,
   setDropZoneActive,
+  setPromptSettingsSummary,
   setPreviewStatus,
   setStatusBanner,
   updateLeftPanelVisibility
-} from './ui.js';
+} from './ui.js?v=2026-03-01-2';
 
 const AUTHOR_NAME = 'Gemini AI';
 const SHOW_ENGINE_LOG = false;
@@ -195,6 +199,86 @@ function setStoredApiKey(apiKey) {
   } catch {
     // Ignore storage errors.
   }
+}
+
+function normalizePromptSettings(settings = {}) {
+  return {
+    model: normalizeGeminiModel(settings?.model || DEFAULT_GEMINI_MODEL),
+    companyContext: String(settings?.companyContext || '').trim(),
+    extraGuidance: String(settings?.extraGuidance || '').trim()
+  };
+}
+
+function getStoredPromptSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.PROMPT_SETTINGS);
+    if (!raw) return normalizePromptSettings();
+    return normalizePromptSettings(JSON.parse(raw));
+  } catch {
+    return normalizePromptSettings();
+  }
+}
+
+function setStoredPromptSettings(settings) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.PROMPT_SETTINGS, JSON.stringify(normalizePromptSettings(settings)));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function clearStoredPromptSettings() {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.PROMPT_SETTINGS);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function getStoredPromptSettingsCollapsed() {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.PROMPT_SETTINGS_COLLAPSED) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function setStoredPromptSettingsCollapsed(collapsed) {
+  try {
+    if (collapsed) {
+      localStorage.setItem(STORAGE_KEYS.PROMPT_SETTINGS_COLLAPSED, 'true');
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.PROMPT_SETTINGS_COLLAPSED);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function populateModelSelect(refs) {
+  refs.modelSelect.replaceChildren();
+  for (const optionDef of GEMINI_MODEL_OPTIONS) {
+    const option = document.createElement('option');
+    option.value = optionDef.value;
+    option.textContent = optionDef.label;
+    refs.modelSelect.appendChild(option);
+  }
+}
+
+function getCurrentPromptSettings(refs) {
+  return normalizePromptSettings({
+    model: refs.modelSelect.value,
+    companyContext: refs.companyContextInput.value,
+    extraGuidance: refs.extraGuidanceInput.value
+  });
+}
+
+function syncPromptSettingsUi(refs, settings) {
+  const normalized = normalizePromptSettings(settings);
+  refs.modelSelect.value = normalized.model;
+  refs.companyContextInput.value = normalized.companyContext;
+  refs.extraGuidanceInput.value = normalized.extraGuidance;
+  setPromptSettingsSummary(refs, normalized, GEMINI_MODEL_OPTIONS);
 }
 
 function getSelectedJob() {
@@ -459,6 +543,24 @@ function normalizeNoOpAnalysis(summaryText) {
   };
 }
 
+function logModelResponseDebugInfo(job, error) {
+  const debugInfo = error?.debugInfo;
+  if (!debugInfo) return;
+
+  const fileName = String(job?.fileName || 'document.docx');
+  const safeDebugContext = {
+    fileName,
+    jobId: String(job?.id || ''),
+    ...debugInfo
+  };
+
+  console.groupCollapsed(`[AgentSkills] Gemini failure (${debugInfo.stage}) for ${fileName}`);
+  console.error('[AgentSkills] Safe debug context JSON\n' + JSON.stringify(safeDebugContext, null, 2));
+  console.error('Safe debug context', safeDebugContext);
+  console.error(error);
+  console.groupEnd();
+}
+
 async function runDocumentPipeline(job, refs) {
   const apiKey = refs.apiKeyInput.value.trim();
   if (!apiKey) {
@@ -476,6 +578,7 @@ async function runDocumentPipeline(job, refs) {
   try {
     await prepareDocumentJob(job, refs);
     const contractText = job.runtime.paragraphs.map(paragraph => paragraph.text).join('\n');
+    const promptSettings = getCurrentPromptSettings(refs);
 
     job.status = 'selectingSkills';
     renderQueue(refs);
@@ -486,7 +589,9 @@ async function runDocumentPipeline(job, refs) {
     const selected = await selectSkillsForDocument({
       apiKey,
       contractText,
-      skills: state.skills
+      skills: state.skills,
+      model: promptSettings.model,
+      promptSettings
     });
 
     if (!selected.isLegal || selected.selectedSkills.length === 0) {
@@ -522,7 +627,9 @@ async function runDocumentPipeline(job, refs) {
       contractText,
       paragraphs: job.runtime.paragraphs,
       selectedSkills: selected.selectedSkills,
-      redlineCap: REDLINE_CAP
+      redlineCap: REDLINE_CAP,
+      model: promptSettings.model,
+      promptSettings
     });
 
     job.runtime.analysis = analysis;
@@ -585,6 +692,7 @@ async function runDocumentPipeline(job, refs) {
       await renderSelectedPreview(refs);
     }
   } catch (error) {
+    logModelResponseDebugInfo(job, error);
     const message = error?.message || String(error);
     job.status = 'failed';
     job.summary = message;
@@ -745,12 +853,40 @@ async function init() {
   state.store ??= await createDocumentStore();
   appendLog(refs, `App version ${APP_VERSION}`);
 
+  populateModelSelect(refs);
+  syncPromptSettingsUi(refs, getStoredPromptSettings());
+  refs.promptSettingsCard.open = !getStoredPromptSettingsCollapsed();
+
   refs.apiKeyInput.value = getStoredApiKey();
   refs.apiKeyInput.addEventListener('input', () => refreshControls(refs));
   refs.saveApiKeyBtn.addEventListener('click', () => {
     setStoredApiKey(refs.apiKeyInput.value.trim());
     setStatusBanner(refs, 'API key saved locally for this browser.', 'success');
     refreshControls(refs);
+  });
+
+  refs.promptSettingsCard.addEventListener('toggle', () => {
+    setStoredPromptSettingsCollapsed(!refs.promptSettingsCard.open);
+  });
+  refs.modelSelect.addEventListener('change', () => {
+    setPromptSettingsSummary(refs, getCurrentPromptSettings(refs), GEMINI_MODEL_OPTIONS);
+  });
+  refs.companyContextInput.addEventListener('input', () => {
+    setPromptSettingsSummary(refs, getCurrentPromptSettings(refs), GEMINI_MODEL_OPTIONS);
+  });
+  refs.extraGuidanceInput.addEventListener('input', () => {
+    setPromptSettingsSummary(refs, getCurrentPromptSettings(refs), GEMINI_MODEL_OPTIONS);
+  });
+  refs.savePromptSettingsBtn.addEventListener('click', () => {
+    const settings = getCurrentPromptSettings(refs);
+    setStoredPromptSettings(settings);
+    syncPromptSettingsUi(refs, settings);
+    setStatusBanner(refs, 'Prompt settings saved locally for this browser.', 'success');
+  });
+  refs.clearPromptSettingsBtn.addEventListener('click', () => {
+    clearStoredPromptSettings();
+    syncPromptSettingsUi(refs, normalizePromptSettings());
+    setStatusBanner(refs, 'Prompt settings cleared.', 'success');
   });
 
   refs.docxFileInput.addEventListener('change', async event => {
@@ -811,6 +947,7 @@ async function init() {
   renderSelectedSkills(refs, []);
   renderFindings(refs, { executive_summary: '', findings: [] }, []);
   renderQueue(refs);
+  setPromptSettingsSummary(refs, getCurrentPromptSettings(refs), GEMINI_MODEL_OPTIONS);
   setPreviewStatus(refs, 'Select a document row to preview its current version.', 'info');
 }
 
